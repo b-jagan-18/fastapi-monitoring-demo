@@ -71,14 +71,19 @@ jobs:
       - name: Verify app -> Prometheus -> Grafana
         run: ./scripts/verify_stack.sh
 
-      - name: Screenshot the dashboard
+      - name: Install Playwright for screenshots
         run: |
           pip install playwright==1.66.1
           python -m playwright install --with-deps chromium
-          ./scripts/generate_traffic.sh 20
-          python scripts/screenshots.py screenshots
+
+      - name: Screenshot the dashboard under steady traffic
+        run: |
+          ./scripts/generate_traffic.sh 150 http://localhost:8000 0.5
+          python scripts/screenshots.py screenshots dashboard
 
       - name: Verify an alert fires when the app goes down
+        env:
+          SCREENSHOT_DIR: screenshots
         run: ./scripts/verify_alert.sh
 
       - name: Upload screenshots

@@ -19,6 +19,9 @@ for _ in $(seq 1 60); do
   echo "TaskApiDown: $state"
   if [ "$state" = "firing" ]; then
     echo "OK:   TaskApiDown fired"
+    if [ -n "${SCREENSHOT_DIR:-}" ]; then
+      python scripts/screenshots.py "$SCREENSHOT_DIR" alerts
+    fi
     docker compose start app
     exit 0
   fi
