@@ -12,10 +12,14 @@ REQUESTS = Counter(
     ["method", "path", "status"],
 )
 
+# The default buckets start at 5ms. A fast API answers almost everything
+# below that, so every request lands in one bucket and percentiles become
+# guesses. These buckets start at 1ms to give real resolution.
 LATENCY = Histogram(
     "http_request_duration_seconds",
     "HTTP request latency in seconds",
     ["method", "path"],
+    buckets=(0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5),
 )
 
 IN_PROGRESS = Gauge(
