@@ -39,12 +39,19 @@ def route_template(request: Request) -> str:
 
     Using raw URLs as labels would create a new time series for every task id,
     which is the classic Prometheus "high cardinality" mistake.
+
+    Match.PARTIAL means the path matched but the HTTP method didn't (a 405),
+    so it still belongs to that route. Anything else becomes "unmatched", so
+    random URLs (404s from scanners, typos) can't create new series either.
     """
+    partial = None
     for route in request.app.routes:
         match, _ = route.matches(request.scope)
         if match == Match.FULL:
-            return getattr(route, "path", request.url.path)
-    return "unmatched"
+            return getattr(route, "path", "unmatched")
+        if match == Match.PARTIAL and partial is None:
+            partial = getattr(route, "path", "unmatched")
+    return partial or "unmatched"
 
 
 class PrometheusMiddleware(BaseHTTPMiddleware):

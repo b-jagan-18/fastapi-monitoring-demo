@@ -1,0 +1,120 @@
+# Unit tests for alerts.yml, run with: promtool test rules alerts_test.yml
+# Each test feeds fake metric data and checks which alerts fire, and when.
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  # --- TaskApiDown -------------------------------------------------------
+  - name: TaskApiDown fires only after the app is down for 30s
+    interval: 15s
+    input_series:
+      # up for 30s, then down
+      - series: 'up{job="task-api", instance="app:8000"}'
+        values: "1 1 1 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 45s # just went down: pending, not firing yet
+        alertname: TaskApiDown
+        exp_alerts: []
+      - eval_time: 90s # down for 45s: firing
+        alertname: TaskApiDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: task-api
+              instance: app:8000
+            exp_annotations:
+              summary: Task API is not responding to Prometheus scrapes
+
+  - name: TaskApiDown stays quiet while the app is up
+    interval: 15s
+    input_series:
+      - series: 'up{job="task-api", instance="app:8000"}'
+        values: "1x20"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TaskApiDown
+        exp_alerts: []
+
+  # --- HighErrorRate -----------------------------------------------------
+  - name: HighErrorRate fires at ~9% server errors
+    interval: 15s
+    input_series:
+      # +100 successful and +10 failed requests every 15s
+      - series: 'http_requests_total{job="task-api", method="GET", path="/tasks", status="200"}'
+        values: "0+100x20"
+      - series: 'http_requests_total{job="task-api", method="GET", path="/tasks", status="500"}'
+        values: "0+10x20"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: More than 5% of Task API requests are failing with 5xx
+
+  - name: HighErrorRate stays quiet at ~1% server errors
+    interval: 15s
+    input_series:
+      - series: 'http_requests_total{job="task-api", method="GET", path="/tasks", status="200"}'
+        values: "0+100x20"
+      - series: 'http_requests_total{job="task-api", method="GET", path="/tasks", status="500"}'
+        values: "0+1x20"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: HighErrorRate
+        exp_alerts: []
+
+  - name: 4xx client errors do not count as failures
+    interval: 15s
+    input_series:
+      - series: 'http_requests_total{job="task-api", method="GET", path="/tasks", status="200"}'
+        values: "0+100x20"
+      - series: 'http_requests_total{job="task-api", method="GET", path="/tasks/{task_id}", status="404"}'
+        values: "0+50x20"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: HighErrorRate
+        exp_alerts: []
+
+  # --- SlowRequests ------------------------------------------------------
+  - name: SlowRequests fires when p95 is between 0.5s and 1s
+    interval: 15s
+    input_series:
+      # every request takes between 0.5s and 1s
+      - series: 'http_request_duration_seconds_bucket{job="task-api", method="GET", path="/tasks", le="0.25"}'
+        values: "0x60"
+      - series: 'http_request_duration_seconds_bucket{job="task-api", method="GET", path="/tasks", le="0.5"}'
+        values: "0x60"
+      - series: 'http_request_duration_seconds_bucket{job="task-api", method="GET", path="/tasks", le="1.0"}'
+        values: "0+10x60"
+      - series: 'http_request_duration_seconds_bucket{job="task-api", method="GET", path="/tasks", le="+Inf"}'
+        values: "0+10x60"
+    alert_rule_test:
+      - eval_time: 4m # condition true, but not yet for 5 minutes
+        alertname: SlowRequests
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: SlowRequests
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: 95th percentile latency is above 500ms
+
+  - name: SlowRequests stays quiet for fast requests
+    interval: 15s
+    input_series:
+      # every request takes under 10ms
+      - series: 'http_request_duration_seconds_bucket{job="task-api", method="GET", path="/tasks", le="0.01"}'
+        values: "0+10x60"
+      - series: 'http_request_duration_seconds_bucket{job="task-api", method="GET", path="/tasks", le="0.5"}'
+        values: "0+10x60"
+      - series: 'http_request_duration_seconds_bucket{job="task-api", method="GET", path="/tasks", le="+Inf"}'
+        values: "0+10x60"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: SlowRequests
+        exp_alerts: []
