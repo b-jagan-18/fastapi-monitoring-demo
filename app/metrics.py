@@ -14,7 +14,7 @@ REQUESTS = Counter(
 
 # The default buckets start at 5ms. A fast API answers almost everything
 # below that, so every request lands in one bucket and percentiles become
-# guesses. These buckets start at 1ms to give real resolution.
+# guesses. These buckets start at 1ms for much finer resolution.
 LATENCY = Histogram(
     "http_request_duration_seconds",
     "HTTP request latency in seconds",
