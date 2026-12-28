@@ -67,4 +67,4 @@ compose.yaml                 the whole stack
 
 ## Article
 
-A step-by-step walkthrough of this project, including the bugs found while building it, is coming soon on [dev.to/moon_knight](https://dev.to/moon_knight).
+📖 [Monitoring a FastAPI app with Prometheus and Grafana (and testing it in CI)](https://dev.to/moon_knight/monitoring-a-fastapi-app-with-prometheus-and-grafana-and-testing-it-in-ci-3o47): a step-by-step walkthrough of this project, including the bugs found while building it.
